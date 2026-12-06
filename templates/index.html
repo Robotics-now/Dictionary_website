@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPEN Dictionary | Look up any word</title>
+<meta name="description" content="A fast, precise online dictionary with instant search suggestions and a word of the day. Powered by OPEN API.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+<script>
+(function () {
+  var KEY = 'od.theme', root = document.documentElement;
+  // Apply the saved theme immediately so the page never flashes light before dark.
+  try { if (localStorage.getItem(KEY) === 'dark') root.dataset.theme = 'dark'; } catch (e) {}
+  document.addEventListener('DOMContentLoaded', function () {
+    var btn = document.getElementById('theme-toggle'), icon = btn.querySelector('span');
+    function sync() {
+      var dark = root.dataset.theme === 'dark';
+      icon.textContent = dark ? 'light_mode' : 'dark_mode';
+      btn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+    sync();
+    btn.addEventListener('click', function () {
+      var dark = root.dataset.theme !== 'dark';
+      root.dataset.theme = dark ? 'dark' : 'light';
+      try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch (e) {}
+      sync();
+    });
+  });
+})();
+</script>
+<style>
+/* Theme tokens copied from the OPEN API site (indigo / Space Grotesk + Inter) */
+:root{
+  --bg:#faf8ff; --low:#f2f3ff; --mid:#eaedff; --high:#e2e7ff; --highest:#dae2fd; --card:#fff;
+  --text:#131b2e; --muted:#464555; --outline:#777587; --line:#c7c4d8;
+  --primary:#3525cd; --primary-hi:#4f46e5; --on-primary:#fff; --fixed-dim:#c3c0ff;
+  --err-bg:#ffdad6; --err:#ba1a1a;
+  --accent:#3525cd; --tertiary:#006693; --nav-bg:rgba(255,255,255,.8); --brand:#0f172a; --nav-link:#475569; --glow:rgba(53,37,205,.12);
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#0e1322; --low:#131a2c; --mid:#1b2338; --high:#242d48; --highest:#2e3857; --card:#171e33;
+  --text:#dae2fd; --muted:#b9bfd6; --outline:#8f93aa; --line:#3a4262;
+  --primary:#4f46e5; --accent:#b4b0ff; --tertiary:#0b5f8a; --err-bg:#3b1a1c; --err:#ffb4ab;
+  --nav-bg:rgba(14,19,34,.8); --brand:#fff; --nav-link:#b9bfd6; --glow:rgba(79,70,229,.25);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.brand{font-family:'Space Grotesk',sans-serif}
+a{color:var(--accent)}
+[hidden]{display:none!important}
+.material-symbols-outlined{font-size:22px;line-height:1;user-select:none}
+.wrap{max-width:1240px;margin:0 auto;padding:0 1.5rem}
+.narrow{max-width:760px}
+
+/* nav */
+.nav{position:fixed;inset:0 0 auto;z-index:50;background:var(--nav-bg);backdrop-filter:blur(16px);border-bottom:1px solid rgba(199,196,216,.4)}
+.nav-in{max-width:1280px;margin:0 auto;padding:.9rem 1.5rem;display:flex;align-items:center;gap:2rem}
+.brand{font-size:1.25rem;font-weight:700;letter-spacing:-.04em;color:var(--brand);text-decoration:none}
+.nav-links{display:flex;gap:1.75rem;margin-right:auto}
+.nav-links a{font:500 .875rem 'Space Grotesk',sans-serif;color:var(--nav-link);text-decoration:none}
+.nav-links a:hover{color:var(--brand)}
+.btn{display:inline-flex;align-items:center;gap:.5rem;background:var(--primary);color:var(--on-primary);border:0;border-radius:6px;padding:.55rem 1.1rem;font:600 .875rem Inter,sans-serif;text-decoration:none;cursor:pointer;transition:opacity .2s,transform .1s}
+.btn:hover{opacity:.9}.btn:active{transform:scale(.96)}
+.btn-lg{border-radius:10px;padding:.8rem 1.4rem;font-size:1rem}
+@media(max-width:720px){.nav-links{display:none}.nav-in{justify-content:space-between}}
+
+.nav-in .icon-btn{margin-left:-1rem}
+.icon-btn{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--nav-link);cursor:pointer;transition:background .2s}
+.icon-btn:hover{background:var(--mid)}
+body,.nav,.card,.searchbar,.sug{transition:background-color .25s,border-color .25s,color .25s}
+
+/* hero */
+.hero{padding:9rem 0 4rem;text-align:center;background:radial-gradient(60rem 28rem at 50% -8%,var(--glow),transparent 70%)}
+.badge{display:inline-flex;align-items:center;gap:.5rem;background:rgba(53,37,205,.1);color:var(--accent);padding:.4rem 1rem;border-radius:999px;font:700 .72rem Inter;letter-spacing:.1em;text-transform:uppercase}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--primary);animation:pulse 1.8s ease infinite}
+@keyframes pulse{50%{opacity:.35}}
+h1{font-size:clamp(2.8rem,9vw,6rem);line-height:.95;letter-spacing:-.045em;margin:1.5rem 0 1.25rem}
+h1 em{color:var(--accent)}
+.lead{max-width:36rem;margin:0 auto 2.5rem;font-size:1.2rem;color:var(--muted)}
+
+/* search bar + autofill */
+.searchbar{position:relative;max-width:840px;margin:0 auto;display:flex;align-items:center;gap:.5rem;padding:.5rem .5rem .5rem 1rem;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px -14px rgba(53,37,205,.3);text-align:left;transition:box-shadow .2s,border-color .2s}
+.searchbar:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(53,37,205,.25),0 12px 40px -14px rgba(53,37,205,.3)}
+.lead-icon{color:var(--outline)}
+#q{flex:1;min-width:0;border:0;outline:0;background:transparent;font:400 1.15rem Inter,sans-serif;color:var(--text);padding:.7rem 0}
+.sug{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:20;margin:0;padding:.4rem;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 50px -12px rgba(19,27,46,.25);animation:up .15s ease}
+.sug-item{display:flex;align-items:center;gap:.75rem;padding:.65rem .75rem;border-radius:8px;cursor:pointer;color:var(--muted)}
+.sug-item .material-symbols-outlined{font-size:20px;color:var(--outline)}
+.sug-item b{color:var(--text);font-weight:600}
+.sug-item.active{background:var(--high)}
+.sug-head{display:flex;justify-content:space-between;align-items:center;padding:.35rem .75rem .25rem;font:700 .68rem Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--outline)}
+.sug-clear{border:0;background:none;color:var(--accent);font:600 .75rem Inter,sans-serif;text-transform:none;letter-spacing:0;cursor:pointer}
+.sug-clear:hover{text-decoration:underline}
+.try{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;align-items:center;margin-top:1.25rem;font-size:.8rem;color:var(--muted)}
+.chip{padding:.35rem .85rem;background:var(--mid);color:var(--accent);border:1px solid var(--line);border-radius:999px;font:500 .8rem 'JetBrains Mono',monospace;cursor:pointer;transition:background .2s,transform .15s}
+.chip:hover{background:var(--highest);transform:translateY(-1px)}
+
+/* results */
+.results{padding:4rem 0;background:var(--low);scroll-margin-top:70px}
+.card{background:var(--card);border:1px solid rgba(199,196,216,.35);border-radius:16px;overflow:hidden;animation:up .35s ease}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}
+.card-head{background:var(--primary);color:#fff;padding:1.25rem 2rem}
+.route{font:.75rem 'JetBrains Mono',monospace;color:var(--fixed-dim)}
+.card-head h2{margin:.15rem 0 0;font-size:clamp(2rem,6vw,2.75rem);letter-spacing:-.03em}
+.card-body{padding:1.5rem 2rem 2rem}
+.notice{background:var(--mid);border-radius:8px;padding:.6rem .9rem;font-size:.9rem;color:var(--muted);margin-bottom:1.25rem}
+.pos{display:inline-block;margin:1rem 0 .5rem;font:700 .72rem Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);background:rgba(53,37,205,.1);padding:.25rem .7rem;border-radius:999px}
+.defs{list-style:none;margin:0;padding:0}
+.defs li{display:flex;gap:.9rem;padding:.8rem 0;border-top:1px solid rgba(199,196,216,.35)}
+.defs li:first-child{border-top:0}
+.num{flex:none;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--mid);color:var(--accent);font:600 .8rem 'JetBrains Mono',monospace;display:grid;place-items:center;margin-top:.1rem}
+.defs p{margin:0 0 .5rem}
+.rel{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.4rem;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--outline)}
+.rel .chip{text-transform:none;letter-spacing:0}
+.chip.ant{background:transparent;border-style:dashed;color:var(--muted)}
+.empty{text-align:center;padding:2.5rem 2rem;background:var(--err-bg);border-color:rgba(186,26,26,.2)}
+.empty .material-symbols-outlined{font-size:3rem;color:var(--err)}
+.empty h3{margin:.5rem 0}
+.muted{color:var(--muted)}
+
+/* word of the day */
+.wotd{padding:4rem 0 5rem}
+.wotd-card{padding:2rem}
+.eyebrow{display:flex;align-items:center;gap:.5rem;font:700 .72rem Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.eyebrow .date{margin-left:auto;color:var(--outline);font-weight:500;letter-spacing:.04em;text-transform:none}
+.wotd-word{margin:1rem 0 .25rem;font:700 clamp(2.4rem,7vw,3.5rem)/1 'Space Grotesk',sans-serif;letter-spacing:-.04em}
+.wotd-def{color:var(--muted);margin:.75rem 0 1.25rem}
+.skeleton{height:1.1rem;margin:1rem 0;border-radius:6px;background:linear-gradient(90deg,var(--mid),var(--highest),var(--mid));background-size:200% 100%;animation:shimmer 1.2s linear infinite}
+.skeleton.short{width:60%}
+@keyframes shimmer{to{background-position:-200% 0}}
+
+/* footer + toast */
+.footer{background:var(--low);padding:2.5rem 0;border-top:1px solid rgba(199,196,216,.35)}
+.foot{display:flex;flex-wrap:wrap;gap:1.5rem;justify-content:space-between}
+.foot p{margin:.25rem 0 0;color:var(--muted);font-size:.9rem}
+.foot-links{display:flex;gap:1.5rem;align-items:center;font-size:.9rem}
+.foot-links a{color:var(--muted);text-decoration:none}.foot-links a:hover{color:var(--accent)}
+#toast{position:fixed;bottom:2rem;left:50%;transform:translate(-50%,80px);background:#283044;color:#fff;padding:.75rem 1.5rem;border-radius:999px;font-weight:500;font-size:.875rem;opacity:0;transition:transform .4s cubic-bezier(.34,1.56,.64,1),opacity .3s;z-index:99}
+#toast.show{transform:translate(-50%,0);opacity:1}
+@media(max-width:560px){.searchbar .btn-lg span:first-child{display:none}.card-head,.card-body{padding-left:1.25rem;padding-right:1.25rem}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+/* wider results: definitions + thesaurus side by side */
+.wide{max-width:1240px}
+.results{padding:3rem 0}
+.result-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:1.5rem 3rem;align-items:start}
+.result-grid .full{grid-column:1/-1}
+.defs p{font-size:1.05rem}
+.card-head.alt{background:var(--tertiary)}
+.thes .card-head h2{font-size:1.9rem}
+.thes-sec{margin-bottom:1.4rem}
+.thes-sec:last-child{margin-bottom:0}
+.thes-sec h3{margin:0 0 .7rem;font:700 .72rem Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--outline)}
+.thes-row{margin-bottom:.9rem}
+.thes-pos{display:block;margin-bottom:.35rem;font:600 .82rem Inter,sans-serif;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem}
+
+/* word of the day, full width */
+.wotd-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:2.5rem;align-items:center;margin-top:.5rem}
+.wotd-word{margin:0 0 .6rem;font-size:clamp(2.6rem,6vw,4.75rem)}
+.wotd-def{margin:0 0 .8rem;font-size:1.05rem}
+.wotd-right .rel{margin:1rem 0 1.25rem}
+@media(max-width:960px){.result-grid,.wotd-grid{grid-template-columns:1fr}.wotd-grid{gap:1rem}}
+
+
+/* animated cursor: dot + trailing ring (mouse users only; JS adds .has-cursor) */
+.has-cursor,.has-cursor *{cursor:none!important}
+.has-cursor.cursor-text input{cursor:text!important}
+#cursor-dot,#cursor-ring{position:fixed;top:0;left:0;z-index:9999;pointer-events:none;opacity:0;border-radius:50%;transition:opacity .2s}
+#cursor-dot{width:8px;height:8px;margin:-4px 0 0 -4px;background:var(--accent)}
+#cursor-ring{width:38px;height:38px;margin:-19px 0 0 -19px;border:1.5px solid var(--accent);scale:1;transition:opacity .2s,scale .25s cubic-bezier(.34,1.56,.64,1),background-color .2s}
+#cursor-ring.hover{scale:1.7;background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#cursor-ring.down{scale:.8}
+#cursor-ring.hover.down{scale:1.4}
+.cursor-on #cursor-dot,.cursor-on #cursor-ring{opacity:1}
+.cursor-text #cursor-dot,.cursor-text #cursor-ring{opacity:0}
+
+/* language dropdown: custom list styled like the autofill list */
+.lang-pick{position:relative;flex:none;padding-right:.9rem;border-right:1px solid var(--line)}
+.lang-btn{display:flex;align-items:center;gap:.45rem;border:0;background:transparent;color:var(--text);font:600 .95rem Inter,sans-serif;padding:.65rem .5rem;border-radius:8px;cursor:pointer;transition:background .2s}
+.lang-btn:hover,.lang-pick.open .lang-btn{background:var(--mid)}
+.lang-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.lang-btn .material-symbols-outlined{font-size:20px;color:var(--outline)}
+.lang-btn .chev{transition:transform .2s}
+.lang-pick.open .chev{transform:rotate(180deg)}
+.menu{position:absolute;top:calc(100% + .9rem);left:-1rem;z-index:30;min-width:13rem;margin:0;padding:.4rem;list-style:none;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 50px -12px rgba(19,27,46,.25);animation:up .15s ease}
+.menu-item{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.65rem .75rem;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:500}
+.menu-item.active{background:var(--high);color:var(--text)}
+.menu-item .check{font-size:20px;color:var(--accent);visibility:hidden}
+.menu-item.selected{color:var(--text);font-weight:600}
+.menu-item.selected .check{visibility:visible}
+@media(max-width:560px){.lang-btn>.material-symbols-outlined:first-child{display:none}.menu{min-width:11rem}}
+
+  /* ── Custom cursor (desktop / mouse only) ── */
+  @media (hover: hover) and (pointer: fine) {
+    html, body, *, *::before, *::after { cursor: none !important; }
+  }
+  #cursor-outer, #cursor-inner {
+    position: fixed; left: 0; top: 0; pointer-events: none;
+    z-index: 2147483647; opacity: 0; will-change: transform;
+    transition:
+      opacity .25s ease,
+      width .3s cubic-bezier(.22,1,.36,1), height .3s cubic-bezier(.22,1,.36,1),
+      border-radius .3s cubic-bezier(.22,1,.36,1),
+      background-color .25s ease, box-shadow .3s ease, scale .2s ease;
+  }
+  #cursor-outer {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: rgba(217,226,253,.55);
+    border: 1.5px solid #d9e2fd;
+    box-shadow: 0 2px 12px rgba(53,37,205,.14);
+    box-sizing: border-box;
+  }
+  #cursor-inner {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #6a5df0;
+  }
+  #cursor-outer.visible, #cursor-inner.visible { opacity: 1; }
+  #cursor-outer.hot {
+    background: transparent; border-color: transparent;
+    box-shadow: 0 0 0 5px #d9e2fd, 0 0 0 6px rgba(53,37,205,.18), 0 8px 26px rgba(53,37,205,.3);
+  }
+  #cursor-inner.hot { opacity: 0 !important; transition: opacity .35s ease; }
+  #cursor-outer.text, #cursor-inner.text { opacity: 0 !important; }
+  @media (hover: hover) and (pointer: fine) {
+    input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]),
+    textarea, [contenteditable="true"] { cursor: text !important; }
+    html.text-drag, html.text-drag * { cursor: text !important; }
+  }
+  .cur-hot {
+    background-color: #3525cd !important; border-color: #3525cd !important;
+    color: #fff !important;
+  }
+  .cur-hot * { color: #fff !important; }
+
+  /* nav links: pill highlight (pseudo-element, so the link never changes size or position) */
+  .nav-links a { position: relative; isolation: isolate; transition: color .2s ease; }
+  .nav-links a::before {
+    content: ''; position: absolute; z-index: -1; pointer-events: none;
+    inset: -.4rem -1rem; border-radius: 9999px; background: #3525cd;
+    opacity: 0; transform: scale(.55);
+    transition: opacity .25s ease, transform .4s cubic-bezier(.34,1.56,.64,1);
+  }
+  .nav-links a.cur-hot { background-color: transparent !important; border-color: transparent !important; }
+  .nav-links a.cur-hot::before { opacity: 1; transform: scale(1); }
+
+  /* brand: no fill, just the light ring and purple letters */
+  .nav .brand { transition: color .2s ease; }
+  .nav .brand.cur-hot { background-color: transparent !important; border-color: transparent !important; color: #3525cd !important; }
+  .nav .brand.cur-hot * { color: #3525cd !important; }
+</style>
+</head>
+<body>
+<div id="toast" role="status"></div>
+
+<nav class="nav">
+  <div class="nav-in">
+    <a class="brand" href="/">OPEN Dictionary</a>
+    <div class="nav-links">
+      <a href="#top">Search</a>
+      <a href="#wotd">Word of the Day</a>
+      <a href="https://api.roboticsnow.dpdns.org/docs" target="_blank" rel="noopener">API Docs</a>
+    </div>
+    <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch to dark mode"><span class="material-symbols-outlined">dark_mode</span></button>
+    <a class="btn" href="https://api.roboticsnow.dpdns.org/client" target="_blank" rel="noopener">Get API Key</a>
+  </div>
+</nav>
+
+<main>
+  <section id="top" class="hero">
+    <div class="wrap">
+      <div class="badge"><span class="pulse"></span>Live — powered by Open API</div>
+      <h1>Every word, <em>defined.</em></h1>
+      <p class="lead">Definitions, synonyms and antonyms for over 175,000 English words, plus acronyms, as fast as you can type.</p>
+
+      <form id="form" class="searchbar" role="search" autocomplete="off">
+        <div class="lang-pick" id="lang-pick">
+          <button type="button" id="lang-btn" class="lang-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-list" aria-label="Dictionary language">
+            <span class="material-symbols-outlined">translate</span>
+            <span id="lang-label">English</span>
+            <span class="material-symbols-outlined chev">expand_more</span>
+          </button>
+          <ul id="lang-list" class="menu" role="listbox" aria-label="Dictionary language" hidden></ul>
+        </div>
+        <input id="q" type="text" placeholder="Search a word…" maxlength="64" spellcheck="false"
+               autocapitalize="off" autocorrect="off" role="combobox" aria-label="Search a word"
+               aria-expanded="false" aria-controls="sug" aria-autocomplete="list" autofocus>
+        <button class="btn btn-lg" type="submit"><span>Search</span><span class="material-symbols-outlined">arrow_forward</span></button>
+        <ul id="sug" class="sug" role="listbox" hidden></ul>
+      </form>
+
+      <div id="try" class="try"><span>Try:</span></div>
+    </div>
+  </section>
+
+  <section id="results" class="results" hidden><div class="wrap wide"><div id="result" class="result-grid"></div></div></section>
+
+  <section id="wotd" class="wotd">
+    <div class="wrap wide">
+      <div class="card wotd-card">
+        <div class="eyebrow"><span class="material-symbols-outlined">auto_awesome</span>Word of the Day<span class="date" id="wotd-date"></span></div>
+        <div id="wotd-body"><div class="skeleton"></div><div class="skeleton short"></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap foot">
+    <div><strong class="brand">OPEN Dictionary</strong><p>Powered by <a href="https://api.roboticsnow.dpdns.org" target="_blank" rel="noopener">OPEN API</a> · Robotics-now</p></div>
+    <div class="foot-links">
+      <a href="https://api.roboticsnow.dpdns.org/docs" target="_blank" rel="noopener">Documentation</a>
+      <a href="https://api.roboticsnow.dpdns.org/terms" target="_blank" rel="noopener">Terms</a>
+      <a href="https://github.com/Robotics-now/Dictionary_api" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const input = $('#q'), list = $('#sug'), form = $('#form'), box = $('#result'), section = $('#results');
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+  let LANGS = {}, DEFAULT = 'eng';
+  let lang = 'eng', items = [], active = -1, timer, ctrl, seq = 0, lookupSeq = 0, recents = new Set();
+  const sugCache = new Map();
+
+  const chip = (w, cls, fn) => { const b = mk('button', 'chip ' + cls, w); b.type = 'button'; b.addEventListener('click', fn || (() => lookup(w))); return b; };
+  const qs = (w, l) => '?q=' + encodeURIComponent(w) + (l !== DEFAULT ? '&lang=' + l : '');
+
+  /* ---------- language dropdown (options come from /api/languages) ---------- */
+  const langBtn = $('#lang-btn'), langList = $('#lang-list'), langLabel = $('#lang-label'), langWrap = $('#lang-pick');
+  let langActive = -1;
+  const codes = () => Object.keys(LANGS);
+
+  function closeMenu(focusBtn) {
+    langList.hidden = true; langWrap.classList.remove('open');
+    langBtn.setAttribute('aria-expanded', 'false'); langBtn.removeAttribute('aria-activedescendant');
+    if (focusBtn) langBtn.focus();
+  }
+  function markMenu(i) {
+    langActive = i;
+    [...langList.children].forEach((li, k) => li.classList.toggle('active', k === i));
+    if (i >= 0 && langList.children[i]) { langList.children[i].scrollIntoView({ block: 'nearest' }); langBtn.setAttribute('aria-activedescendant', langList.children[i].id); }
+  }
+  function openMenu() {
+    if (!codes().length) return;
+    closeList();
+    langList.hidden = false; langWrap.classList.add('open'); langBtn.setAttribute('aria-expanded', 'true');
+    markMenu(codes().indexOf(lang));
+  }
+  function syncMenu() {
+    [...langList.children].forEach((li) => { const on = li.dataset.code === lang; li.setAttribute('aria-selected', String(on)); li.classList.toggle('selected', on); });
+  }
+  function renderMenu() {
+    langList.replaceChildren(...Object.values(LANGS).map((x, i) => {
+      const li = mk('li', 'menu-item'); li.id = 'lg' + i; li.dataset.code = x.code; li.setAttribute('role', 'option');
+      li.append(mk('span', null, x.label), mk('span', 'material-symbols-outlined check', 'check'));
+      return li;
+    }));
+    syncMenu();
+  }
+  function pickLang(code) {
+    closeMenu(false);
+    if (!code || code === lang) { input.focus(); return; }
+    setLang(code);
+    const w = input.value.trim();
+    if (w && !section.hidden) lookup(w); else input.focus();
+  }
+
+  function setLang(l) {
+    if (!LANGS[l]) l = DEFAULT;
+    lang = l; seq++;
+    langLabel.textContent = LANGS[l].label; syncMenu();
+    input.placeholder = LANGS[l].placeholder;
+    const tryBox = $('#try'); tryBox.querySelectorAll('.chip').forEach((c) => c.remove());
+    LANGS[l].samples.forEach((w) => tryBox.append(chip(w, '')));
+    closeList();
+  }
+
+  langBtn.addEventListener('click', () => (langList.hidden ? openMenu() : closeMenu(false)));
+  langBtn.addEventListener('keydown', (e) => {
+    const open = !langList.hidden, n = codes().length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) return openMenu();
+      markMenu((langActive + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);
+    } else if ((e.key === 'Enter' || e.key === ' ') && open) { e.preventDefault(); pickLang(codes()[langActive]); }
+    else if (e.key === 'Escape' && open) { e.preventDefault(); closeMenu(true); }
+    else if (e.key === 'Tab') closeMenu(false);
+  });
+  langList.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus on the button
+  langList.addEventListener('mousemove', (e) => { const li = e.target.closest('.menu-item'); if (li) { const i = codes().indexOf(li.dataset.code); if (i !== langActive) markMenu(i); } });
+  langList.addEventListener('click', (e) => { const li = e.target.closest('.menu-item'); if (li) pickLang(li.dataset.code); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#lang-pick')) closeMenu(false); });
+  input.addEventListener('focus', () => closeMenu(false));
+
+  const openEng = (w) => { if (lang !== 'eng' && LANGS.eng) setLang('eng'); lookup(w); };
+  async function loadLanguages() {
+    try { const r = await fetch('/api/languages'); LANGS = Object.fromEntries((await r.json()).map((x) => [x.code, x])); } catch {}
+    if (!Object.keys(LANGS).length) LANGS = { eng: { code: 'eng', label: 'English', placeholder: 'Search a word…', samples: [], thesaurus: true, pos: true } };
+    DEFAULT = Object.keys(LANGS)[0];
+    renderMenu();
+  }
+
+  /* ---------- autofill + recent searches (kept per language) ---------- */
+  const rkey = (l = lang) => (l === 'eng' ? 'od.recent' : 'od.recent.' + l);
+  const getRecent = () => { try { const l = JSON.parse(localStorage.getItem(rkey())); return Array.isArray(l) ? l : []; } catch { return []; } };
+  const saveRecent = (w, l) => { try { const k = rkey(l); const cur = JSON.parse(localStorage.getItem(k)) || []; localStorage.setItem(k, JSON.stringify([w, ...cur.filter((x) => x.toLowerCase() !== w.toLowerCase())].slice(0, 8))); } catch {} };
+  const clearRecent = () => { try { localStorage.removeItem(rkey()); } catch {} };
+
+  // Matching recent searches first (max 3), then word-list suggestions, 8 total.
+  function merge(q, remote) {
+    const ql = q.toLowerCase();
+    const rec = getRecent().filter((w) => w.toLowerCase().startsWith(ql)).slice(0, 3);
+    recents = new Set(rec.map((w) => w.toLowerCase()));
+    return [...rec, ...remote.filter((w) => !recents.has(w.toLowerCase()))].slice(0, 8);
+  }
+
+  function showRecent() {
+    items = getRecent();
+    recents = new Set(items.map((w) => w.toLowerCase()));
+    if (items.length) render('', true); else closeList();
+  }
+
+  function closeList() { list.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+
+  function setActive(i) {
+    const rows = list.querySelectorAll('.sug-item');
+    rows.forEach((li, k) => { li.classList.toggle('active', k === i); li.setAttribute('aria-selected', String(k === i)); });
+    active = i;
+    if (i >= 0) { input.setAttribute('aria-activedescendant', 's' + i); rows[i].scrollIntoView({ block: 'nearest' }); }
+    else input.removeAttribute('aria-activedescendant');
+  }
+
+  function render(q, head) {
+    list.replaceChildren();
+    if (head) {
+      const h = mk('li', 'sug-head'); h.setAttribute('role', 'presentation');
+      const c = mk('button', 'sug-clear', 'Clear'); c.type = 'button';
+      h.append(mk('span', null, 'Recent searches'), c); list.append(h);
+    }
+    items.forEach((w, i) => {
+      const li = mk('li', 'sug-item'); li.id = 's' + i; li.dataset.i = i; li.setAttribute('role', 'option');
+      li.append(mk('span', 'material-symbols-outlined', recents.has(w.toLowerCase()) ? 'history' : 'north_west'));
+      const t = mk('span');
+      if (q && w.toLowerCase().startsWith(q.toLowerCase())) t.append(document.createTextNode(w.slice(0, q.length)), mk('b', null, w.slice(q.length)));
+      else t.textContent = w;
+      li.append(t); list.append(li);
+    });
+    active = -1;
+    list.hidden = !items.length;
+    input.setAttribute('aria-expanded', String(items.length > 0));
+  }
+
+  async function suggest(q) {
+    ctrl?.abort(); ctrl = new AbortController();
+    const my = ++seq, key = lang + ':' + q;
+    let remote = sugCache.get(key);
+    if (!remote) {
+      try {
+        const r = await fetch('/api/suggest?lang=' + lang + '&q=' + encodeURIComponent(q), { signal: ctrl.signal });
+        const d = await r.json();
+        if (my !== seq) return;
+        remote = d.suggestions;
+        if (sugCache.size > 300) sugCache.clear();
+        sugCache.set(key, remote);
+      } catch (e) { if (e.name === 'AbortError') return; remote = []; }
+    }
+    items = merge(q, remote);
+    if (items.length) render(q); else closeList();
+  }
+
+  input.addEventListener('input', () => {
+    const q = input.value.trim();
+    clearTimeout(timer);
+    if (!q) { seq++; return showRecent(); }
+    timer = setTimeout(() => suggest(q), 80);
+  });
+  input.addEventListener('focus', () => { const q = input.value.trim(); if (q) suggest(q); else showRecent(); });
+  input.addEventListener('blur', closeList);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const q = input.value.trim();
+      if (!items.length && !q) showRecent();
+      if (!items.length) return;
+      e.preventDefault();
+      if (list.hidden) render(q, !q);
+      const n = items.length, d = e.key === 'ArrowDown' ? 1 : -1;
+      setActive(active < 0 ? (d > 0 ? 0 : n - 1) : (active + d + n) % n);
+    } else if (e.key === 'Escape') closeList();
+  });
+  list.addEventListener('mousedown', (e) => e.preventDefault()); // keep the input focused
+  list.addEventListener('mousemove', (e) => { const li = e.target.closest('.sug-item'); if (li && +li.dataset.i !== active) setActive(+li.dataset.i); });
+  list.addEventListener('click', (e) => {
+    if (e.target.closest('.sug-clear')) { clearRecent(); items = []; return closeList(); }
+    const li = e.target.closest('.sug-item'); if (li) lookup(items[+li.dataset.i]);
+  });
+  form.addEventListener('submit', (e) => { e.preventDefault(); lookup(active >= 0 ? items[active] : input.value); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== input && !e.metaKey && !e.ctrlKey) { e.preventDefault(); input.focus(); input.select(); }
+  });
+
+  /* ---------- result cards ---------- */
+  function definitionsCard(d, requested, l, wide) {
+    const card = mk('article', 'card' + (wide ? ' full' : '')), head = mk('div', 'card-head'), body = mk('div', 'card-body');
+    head.append(mk('div', 'route', `${d.results.length} definition${d.results.length > 1 ? 's' : ''} · ${(LANGS[l] && LANGS[l].label) || l}`), mk('h2', null, d.word));
+    if (d.word.toLowerCase() !== requested.toLowerCase()) {
+      const n = mk('div', 'notice');
+      n.append(document.createTextNode('Showing results for '), mk('b', null, d.word), document.createTextNode(` (you searched “${requested}”)`));
+      body.append(n);
+    }
+    const groups = new Map();
+    d.results.forEach((r) => { const k = LANGS[l] && LANGS[l].pos === false ? '' : cap(r.pos) || 'Definition'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+    groups.forEach((defs, pos) => {
+      if (pos) body.append(mk('span', 'pos', pos));
+      const ol = mk('ol', 'defs');
+      defs.forEach((r, i) => {
+        const li = mk('li');
+        li.append(mk('span', 'num', i + 1), mk('p', null, r.definition)); ol.append(li);
+      });
+      body.append(ol);
+    });
+    card.append(head, body);
+    return card;
+  }
+
+  // Synonyms and antonyms from every sense, merged and grouped by part of speech.
+  function thesaurusCard(d) {
+    const syn = new Map(), ant = new Map();
+    const add = (m, k, w) => { if (!m.has(k)) m.set(k, new Set()); m.get(k).add(w); };
+    d.results.forEach((r) => { const k = cap(r.pos) || 'General'; r.synonyms.forEach((w) => add(syn, k, w)); r.antonyms.forEach((w) => add(ant, k, w)); });
+    const count = (m) => new Set([...m.values()].flatMap((s) => [...s])).size;
+    const card = mk('aside', 'card thes'), head = mk('div', 'card-head alt'), body = mk('div', 'card-body');
+    head.append(mk('div', 'route', `${count(syn)} synonym${count(syn) === 1 ? '' : 's'} · ${count(ant)} antonym${count(ant) === 1 ? '' : 's'}`), mk('h2', null, 'Thesaurus'));
+    const section = (title, m, cls) => {
+      if (!m.size) return;
+      const sec = mk('div', 'thes-sec'); sec.append(mk('h3', null, title));
+      m.forEach((set, pos) => {
+        const row = mk('div', 'thes-row'), chips = mk('div', 'chips');
+        [...set].forEach((w) => chips.append(chip(w, cls)));
+        row.append(mk('span', 'thes-pos', pos), chips); sec.append(row);
+      });
+      body.append(sec);
+    };
+    section('Synonyms', syn, 'syn');
+    section('Antonyms', ant, 'ant');
+    if (!syn.size && !ant.size) body.append(mk('p', 'muted', 'No synonyms or antonyms are recorded for this word.'));
+    card.append(head, body);
+    return card;
+  }
+
+  function messageCard(title, msg) {
+    const c = mk('div', 'card empty full');
+    c.append(mk('span', 'material-symbols-outlined', 'sentiment_dissatisfied'), mk('h3', null, title), mk('p', 'muted', msg));
+    return c;
+  }
+
+  function loadingCard() {
+    const c = mk('div', 'card full'), b = mk('div', 'card-body');
+    b.append(mk('div', 'skeleton'), mk('div', 'skeleton short')); c.append(b);
+    return c;
+  }
+
+  async function lookup(word, push = true) {
+    word = (word || '').trim().replace(/\s+/g, ' ');
+    if (!word) return;
+    const myLang = lang;
+    input.value = word; closeList(); input.blur();
+    if (push) history.pushState(null, '', qs(word, myLang));
+    const my = ++lookupSeq;
+    section.hidden = false;
+    box.replaceChildren(loadingCard());
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try {
+      const r = await fetch('/api/define?lang=' + myLang + '&word=' + encodeURIComponent(word));
+      const d = await r.json().catch(() => ({}));
+      if (my !== lookupSeq) return;
+      if (!r.ok) box.replaceChildren(messageCard('Something went wrong', d.error || 'Please try again.'));
+      else if (!d.results.length) box.replaceChildren(messageCard(`No entry for “${word}”`, 'Check the spelling or try another word.'));
+      else {
+        const noThes = LANGS[myLang] && LANGS[myLang].thesaurus === false;
+        box.replaceChildren(definitionsCard(d, word, myLang, noThes), ...(noThes ? [] : [thesaurusCard(d)]));
+        saveRecent(d.word, myLang);
+      }
+    } catch { if (my === lookupSeq) box.replaceChildren(messageCard('Network error', 'Please check your connection and try again.')); }
+  }
+
+  function fromUrl(push) {
+    const p = new URLSearchParams(location.search), q = p.get('q');
+    setLang(p.get('lang'));
+    if (q) lookup(q, push); else { section.hidden = true; input.value = ''; }
+  }
+  window.addEventListener('popstate', () => fromUrl(false));
+
+  /* ---------- word of the day ---------- */
+  async function loadWotd() {
+    const body = $('#wotd-body');
+    $('#wotd-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    try {
+      const r = await fetch('/api/wotd');
+      if (!r.ok) throw new Error();
+      const d = await r.json(), first = d.results[0];
+      const grid = mk('div', 'wotd-grid'), left = mk('div', 'wotd-left'), right = mk('div', 'wotd-right');
+      left.append(mk('div', 'wotd-word', d.word));
+      if (first && first.pos) left.append(mk('span', 'pos', cap(first.pos)));
+      d.results.slice(0, 2).forEach((x) => right.append(mk('p', 'wotd-def', x.definition)));
+      if (first && first.synonyms.length) {
+        const row = mk('div', 'rel', 'Synonyms');
+        first.synonyms.slice(0, 6).forEach((w) => row.append(chip(w, 'syn', () => openEng(w))));
+        right.append(row);
+      }
+      const btn = mk('button', 'btn', 'Full entry'); btn.type = 'button'; btn.append(mk('span', 'material-symbols-outlined', 'arrow_forward'));
+      btn.addEventListener('click', () => openEng(d.word));
+      right.append(btn);
+      grid.append(left, right);
+      body.replaceChildren(grid);
+    } catch { body.replaceChildren(mk('p', 'muted', 'The word of the day is unavailable right now.')); }
+  }
+
+  loadWotd();
+  loadLanguages().then(() => fromUrl(false));
+})();
+</script>
+<!-- ═══════════════════════════ CUSTOM CURSOR ═══════════════════════════ -->
+<script>
+(function () {
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;   // skip touch devices
+
+  /* ── tweak these ── */
+  const OUTER_SPEED = 0.28;   // 0–1, higher = snappier
+  const INNER_SPEED = 0.55;   // inner dot: fast, stays glued to the pointer
+  const OUTER_R = 19, INNER_R = 7;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const outer = document.createElement('div'); outer.id = 'cursor-outer';
+  const inner = document.createElement('div'); inner.id = 'cursor-inner';
+  document.body.append(outer, inner);
+
+  const HOT  = 'a, button, [onclick], [role="button"], summary, select, label[for], .sug-item, .menu-item';
+  const TEXT = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, [contenteditable="true"]';
+
+  let mx = -100, my = -100, ox = 0, oy = 0, ix = 0, iy = 0;
+  let shown = false, hotEl = null;
+
+  // sharp-cornered rectangles get a small rounded outline; rounder shapes keep theirs
+  function outlineRadius(el) {
+    const r = getComputedStyle(el).borderTopLeftRadius;
+    return (r.endsWith('px') && parseFloat(r) < 6) ? '0.375rem' : r;
+  }
+
+  function setHot(el) {
+    if (el === hotEl) return;
+    if (hotEl) hotEl.classList.remove('cur-hot');
+    hotEl = el;
+    if (el) {
+      el.classList.add('cur-hot');
+      outer.style.borderRadius = el.matches('.nav-links a')
+        ? '9999px'                                   // pill
+        : el.matches('.nav .brand') ? '0.375rem' : outlineRadius(el);
+    } else {
+      outer.style.width = outer.style.height = outer.style.borderRadius = '';
+    }
+    outer.classList.toggle('hot', !!el);
+    inner.classList.toggle('hot', !!el);
+  }
+
+  let textDrag = false;
+  function updateTarget(t) {
+    if (!(t instanceof Element) || textDrag) return;
+    const isText = !!t.closest(TEXT);
+    outer.classList.toggle('text', isText);
+    inner.classList.toggle('text', isText);
+    if (isText) { setHot(null); return; }
+    let el = t.closest(HOT);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      const listItem = el.matches('.sug-item, .menu-item');
+      // ignore big clickable containers (but full-width buttons and list rows still highlight)
+      if (!listItem && (r.height > 120 || (r.width > 420 && !el.matches('button')) || el.disabled)) el = null;
+      // only checkbox / radio labels highlight
+      if (el && el.matches('label')) {
+        const ctl = el.control;
+        if (!ctl || !/^(checkbox|radio)$/.test(ctl.type)) el = null;
+      }
+    }
+    setHot(el);
+  }
+
+  document.addEventListener('mousemove', e => {
+    mx = e.clientX; my = e.clientY;
+    if (!shown) {
+      ox = ix = mx; oy = iy = my; shown = true;
+      outer.classList.add('visible'); inner.classList.add('visible');
+    }
+    updateTarget(e.target);
+  }, { passive: true });
+
+  document.addEventListener('mousedown', e => {
+    if (e.target instanceof Element && e.target.closest(TEXT)) {      // press + hold in a text field
+      textDrag = true; setHot(null);
+      document.documentElement.classList.add('text-drag');
+      outer.classList.add('text'); inner.classList.add('text');
+      return;
+    }
+    outer.classList.add('down'); inner.classList.add('down');
+  });
+  document.addEventListener('mouseup', e => {
+    outer.classList.remove('down'); inner.classList.remove('down');
+    if (textDrag) {
+      textDrag = false;
+      document.documentElement.classList.remove('text-drag');
+      updateTarget(document.elementFromPoint(e.clientX, e.clientY));
+    }
+  });
+  document.documentElement.addEventListener('mouseleave', () => {
+    shown = false; setHot(null);
+    outer.classList.remove('visible'); inner.classList.remove('visible');
+  });
+  window.addEventListener('scroll', () => {
+    if (shown) updateTarget(document.elementFromPoint(mx, my));
+  }, { passive: true });
+
+  function frame() {
+    let tx = mx, ty = my;
+
+    if (hotEl) {
+      if (!hotEl.isConnected) { setHot(null); }
+      else {
+        const r = hotEl.getBoundingClientRect();
+        if (r.width === 0 || mx < r.left - 2 || mx > r.right + 2 || my < r.top - 2 || my > r.bottom + 2) {
+          updateTarget(document.elementFromPoint(mx, my));      // mouse left it (scroll, menu closed, etc.)
+        } else {
+          tx = r.left + r.width / 2; ty = r.top + r.height / 2;
+          const nav = hotEl.matches('.nav-links a, .nav .brand');   // ring wraps the pill, not just the text
+          outer.style.width  = r.width  + (nav ? 32   : 0) + 'px';
+          outer.style.height = r.height + (nav ? 12.8 : 0) + 'px';
+        }
+      }
+    }
+
+    const kO = reduce ? 1 : (hotEl ? 0.3 : OUTER_SPEED);
+    const kI = reduce ? 1 : INNER_SPEED;
+    ox += (tx - ox) * kO;  oy += (ty - oy) * kO;
+    ix += (mx - ix) * kI;  iy += (my - iy) * kI;
+
+    // the light circle may lag, but never lets go of the dark dot (they always touch)
+    if (!hotEl) {
+      const gx = ox - ix, gy = oy - iy, gd = Math.hypot(gx, gy);
+      if (gd > OUTER_R) { ox = ix + gx / gd * OUTER_R; oy = iy + gy / gd * OUTER_R; }
+    }
+
+    outer.style.transform = `translate3d(${ox}px, ${oy}px, 0) translate(-50%, -50%)`;
+    inner.style.transform = `translate3d(${ix}px, ${iy}px, 0) translate(-50%, -50%)`;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
