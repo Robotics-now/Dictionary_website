@@ -15,7 +15,7 @@ from urllib.parse import quote
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
 load_dotenv()
@@ -127,6 +127,7 @@ async def fetch_entry(lang: str, word: str) -> dict:
         "lang": lang,
         "error": d.get("error"),
         "word_of_the_day": d.get("word_of_the_day"),
+        "phonetic": d.get("phonetic") or d.get("ipa") or d.get("pronunciation") or "",
         "results": [
             {
                 "definition": x.get("definition") or "",
@@ -194,6 +195,135 @@ async def api_wotd():
     if not w:
         raise Fail(502, "No word of the day available.")
     entry = await fetch_entry("eng", w)
-    out = {"word": w, "results": entry["results"][:2]}
+    out = {"word": w, "phonetic": entry.get("phonetic", ""), "results": entry["results"][:2]}
     cache.set("wotd", out, 1800)
+    return out
+
+
+@app.get("/api/pronounce")
+async def api_pronounce(word: str = "", lang: str = "eng"):
+    word = " ".join(word.split())
+    if not WORD_RE.match(word):
+        raise Fail(400, "Please enter a valid word (up to 64 characters).")
+    if lang not in LANGUAGES:
+        raise Fail(400, f"Language '{lang}' is not supported.")
+
+    tts_lang = "en-US" if lang in ("eng", "acr") else lang
+    url = (
+        "https://translate.google.com/translate_tts"
+        f"?ie=UTF-8&client=gtx&tl={quote(tts_lang, safe='')}"
+        f"&q={quote(word, safe='')}&ttsspeed=0.85"
+    )
+    try:
+        r = await client.get(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Referer": "https://translate.google.com/",
+            },
+        )
+    except httpx.RequestError:
+        raise Fail(502, "Could not reach the pronunciation service.")
+    if r.status_code != 200 or not r.content:
+        raise Fail(502, "Pronunciation audio is unavailable.")
+
+    content_type = r.headers.get("content-type", "audio/mpeg")
+    if not content_type.startswith("audio/"):
+        content_type = "audio/mpeg"
+    return Response(
+        content=r.content,
+        media_type=content_type,
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/api/pronunciation")
+async def api_pronunciation(word: str = "", lang: str = "eng"):
+    word = " ".join(word.split())
+    if not WORD_RE.match(word):
+        raise Fail(400, "Please enter a valid word (up to 64 characters).")
+    if lang not in LANGUAGES:
+        raise Fail(400, f"Language '{lang}' is not supported.")
+
+    cache_key = ("pronunciation", word.lower())
+    if (hit := cache.get(cache_key)) is not None:
+        return hit
+
+    url = f"https://api.dictionaryapi.dev/api/v2/entries/en/{quote(word, safe='')}"
+    try:
+        r = await client.get(url)
+    except httpx.TimeoutException:
+        raise Fail(504, "The pronunciation guide took too long to respond.")
+    except httpx.RequestError:
+        raise Fail(502, "Could not reach the pronunciation data source.")
+
+    if r.status_code == 404:
+        out = {"word": word, "variants": []}
+        cache.set(cache_key, out, 3600)
+        return out
+    if r.status_code != 200:
+        raise Fail(502, f"The pronunciation data source returned {r.status_code}.")
+    try:
+        entries = r.json()
+        if not isinstance(entries, list):
+            raise ValueError
+    except ValueError:
+        raise Fail(502, "The pronunciation data source returned an invalid response.")
+
+    variants, seen, sources = [], set(), set()
+    entry_license = {}
+    accents = {"uk": "UK", "us": "US", "au": "AU"}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        sources.update(
+            source for source in entry.get("sourceUrls") or []
+            if isinstance(source, str) and source.startswith("https://")
+        )
+        if not entry_license:
+            entry_license = entry.get("license") or {}
+        for phonetic in entry.get("phonetics") or []:
+            if not isinstance(phonetic, dict):
+                continue
+            ipa = (phonetic.get("text") or "").strip()
+            audio_url = (phonetic.get("audio") or "").strip()
+            if not audio_url.startswith("https://api.dictionaryapi.dev/media/pronunciations/"):
+                audio_url = ""
+            if not ipa and not audio_url:
+                continue
+            match = re.search(r"-(uk|us|au)(?:-[^/]*)?\.mp3(?:$|\?)", audio_url, re.I)
+            accent = accents.get(match.group(1).lower(), "Other") if match else "Other"
+            identity = (accent, ipa, audio_url)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            syllables = [part for part in re.sub(r"^[\[/]|[\]/]$", "", ipa).split(".") if part]
+            license_info = phonetic.get("license") or entry.get("license") or {}
+            variants.append({
+                "accent": accent,
+                "ipa": ipa,
+                "syllables": syllables if len(syllables) > 1 else [],
+                "audio_url": audio_url,
+                "source_url": (
+                    phonetic.get("sourceUrl", "")
+                    if str(phonetic.get("sourceUrl", "")).startswith("https://") else ""
+                ),
+                "license_name": license_info.get("name") or "",
+                "license_url": (
+                    license_info.get("url", "")
+                    if str(license_info.get("url", "")).startswith("https://") else ""
+                ),
+            })
+
+    out = {
+        "word": word,
+        "variants": variants,
+        "sources": sorted(sources),
+        "license_name": entry_license.get("name") or "",
+        "license_url": (
+            entry_license.get("url", "")
+            if str(entry_license.get("url", "")).startswith("https://") else ""
+        ),
+    }
+    cache.set(cache_key, out, 21600)
     return out
