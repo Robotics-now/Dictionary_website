@@ -24,7 +24,7 @@ The OPEN API has no suggestions endpoint, so autofill uses `data/words.txt` (wor
 
 ```bash
 pip install wordfreq
-python scripts/build_wordlist.py --db dictionary.db --table eng --column word
+python build_wordlist.py --db dictionary.db --table eng --column word
 ```
 
 ## Acronyms
@@ -32,7 +32,7 @@ python scripts/build_wordlist.py --db dictionary.db --table eng --column word
 Pick English or Acronyms from the language dropdown in the search bar. Acronym lookups work out of the box; autofill for acronyms uses your recent searches. For full suggestions, export the headwords from your database (the column name depends on your schema):
 
 ```bash
-python scripts/build_wordlist.py --acronyms --db dictionary.db --table acr --column <acronym column>
+python build_wordlist.py --acronyms --db dictionary.db --table acr --column <acronym column>
 ```
 
 ## Adding a language
