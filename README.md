@@ -30,6 +30,8 @@
 
 OPEN Dictionary is a FastAPI web application with a responsive, single-page interface. The server proxies dictionary requests to the OPEN Dictionary API so that `OPEN_API_KEY` remains private, while the browser receives cached, formatted definition and pronunciation data.
 
+The website is available at [dictionary.roboticsnow.dpdns.org](https://dictionary.roboticsnow.dpdns.org).
+
 The included interface supports English and acronym lookups, search suggestions, spelling corrections, synonyms and antonyms, part-of-speech sections, word-of-the-day results, pronunciation audio, and light/dark themes.
 
 The frontend is contained in `templates/index.html`, with the styles and browser-side JavaScript included alongside the page markup. No separate frontend build step or JavaScript framework is required.
@@ -263,10 +265,11 @@ Languages are configured in the `LANGUAGES` dictionary near the top of `app.py`.
     "thesaurus": False,
     "pos": True,
     "file": "words_spa.txt",
+    "pronunciation_lang": "es",
 }
 ```
 
-The language key must match the language code expected by the OPEN Dictionary API. Optional files belong in `data/` and use the following formats:
+The language key must match the language code expected by the OPEN Dictionary API. `pronunciation_lang` is the language code expected by the external pronunciation-data service; add it for every language that should provide IPA data. Optional files belong in `data/` and use the following formats:
 
 - English-style lists: `word<TAB>commonness`
 - Plain language or acronym lists: one entry per line

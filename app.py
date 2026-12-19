@@ -27,20 +27,24 @@ WORD_RE = re.compile(r"^[\w .'&/-]{1,64}$")
 
 class Fail(Exception):
     def __init__(self, status, msg):
+        """Initialize an API failure with an HTTP status and public message."""
         self.status, self.msg = status, msg
 
 
 class TTLCache:
     def __init__(self, size=2000):
+        """Initialize an in-memory cache with a maximum entry count."""
         self.data, self.size = {}, size
 
     def get(self, key):
+        """Return a cached value when it exists and has not expired."""
         hit = self.data.get(key)
         if hit and hit[0] > time.time():
             return hit[1]
         self.data.pop(key, None)
 
     def set(self, key, value, ttl):
+        """Store a value in the cache for the requested number of seconds."""
         if len(self.data) >= self.size:
             self.data.pop(next(iter(self.data)))
         self.data[key] = (time.time() + ttl, value)
@@ -52,20 +56,27 @@ class Index:
     """Sorted prefix index used for search autofill."""
 
     def __init__(self):
+        """Initialize empty sorted-key and word metadata collections."""
         self.keys: list[str] = []
         self.meta: dict[str, tuple[str, float]] = {}
 
     def load(self, path: Path):
+        """Load and score words from a tab-separated word-list file."""
         if not path.exists():
             return
         for line in path.read_text(encoding="utf-8").splitlines():
             w, _, sc = line.partition("\t")
             w = w.strip()
             if w:
-                self.meta.setdefault(w.lower(), (w, float(sc or 0)))
+                try:
+                    score = float(sc or 0)
+                except (TypeError, ValueError):
+                    continue
+                self.meta.setdefault(w.lower(), (w, score))
         self.keys = sorted(self.meta)
 
     def suggest(self, prefix: str, limit: int = 8) -> list[str]:
+        """Return ranked autocomplete suggestions matching a prefix."""
         p = prefix.lower()
         lo = bisect.bisect_left(self.keys, p)
         hi = bisect.bisect_left(self.keys, p + "\uffff")
@@ -80,27 +91,41 @@ LANGUAGES = {
     "eng": {
         "label": "English", "placeholder": "Search a word…",
         "samples": ["serendipity", "ephemeral", "eloquent", "ambiguous", "perseverance"],
-        "thesaurus": True, "pos": True, "file": "words.txt",
+        "thesaurus": True, "pos": True, "file": "words.txt", "pronunciation_lang": "en",
     },
     "acr": {
         "label": "Acronyms", "placeholder": "Search an acronym, e.g. NASA…",
         "samples": ["NASA", "ASAP", "FAQ", "DIY", "CEO"],
-        "thesaurus": False, "pos": False, "file": "acronyms.txt",
+        "thesaurus": False, "pos": False, "file": "acronyms.txt", "pronunciation_lang": "en",
     },
 }
 indexes = {code: Index() for code in LANGUAGES}
 
 
 def load_indexes():
+    """Load configured language word lists into the in-memory indexes."""
     for code, cfg in LANGUAGES.items():
         indexes[code].load(BASE / "data" / cfg["file"])
 
 
 def split(s):
+    """Split a comma-separated value into a clean list of nonempty strings."""
     return [x.strip() for x in s.split(",") if x.strip()] if s else []
 
 
+def parse_upstream_json(response: httpx.Response) -> dict:
+    """Parse an upstream JSON response and validate that it is an object."""
+    try:
+        data = response.json()
+    except ValueError:
+        raise Fail(502, "The dictionary API returned an invalid response.")
+    if not isinstance(data, dict):
+        raise Fail(502, "The dictionary API returned an invalid response.")
+    return data
+
+
 async def fetch_entry(lang: str, word: str) -> dict:
+    """Fetch and normalize a dictionary entry for a language and word."""
     if not API_KEY:
         raise Fail(503, "Server is missing OPEN_API_KEY. Add it to .env and restart.")
     key = (lang, word.lower())
@@ -122,6 +147,11 @@ async def fetch_entry(lang: str, word: str) -> dict:
         assert r.status_code == 200
     except (ValueError, AssertionError):
         raise Fail(502, f"Unexpected response from the dictionary API ({r.status_code}).")
+    if not isinstance(d, dict):
+        raise Fail(502, "The dictionary API returned an invalid response.")
+    raw_results = d.get("results") or []
+    if not isinstance(raw_results, list) or any(not isinstance(x, dict) for x in raw_results):
+        raise Fail(502, "The dictionary API returned an invalid response.")
     out = {
         "word": d.get("word") or word,
         "lang": lang,
@@ -135,7 +165,7 @@ async def fetch_entry(lang: str, word: str) -> dict:
                 "synonyms": split(x.get("synonyms")),
                 "antonyms": split(x.get("antonyms")),
             }
-            for x in d.get("results") or []
+            for x in raw_results
         ],
     }
     cache.set(key, out, 3600 if out["results"] else 300)
@@ -144,6 +174,7 @@ async def fetch_entry(lang: str, word: str) -> dict:
 
 @asynccontextmanager
 async def lifespan(_):
+    """Load data at startup and close the HTTP client during shutdown."""
     load_indexes()
     yield
     await client.aclose()
@@ -155,21 +186,25 @@ templates = Jinja2Templates(directory=BASE / "templates")
 
 @app.exception_handler(Fail)
 async def fail_handler(_, exc: Fail):
+    """Convert application failures into JSON error responses."""
     return JSONResponse({"error": exc.msg}, status_code=exc.status)
 
 
 @app.get("/")
 async def index(request: Request):
+    """Render the dictionary's main HTML page."""
     return templates.TemplateResponse(request, "index.html")
 
 
 @app.get("/api/languages")
 async def api_languages():
+    """List the languages available to the dictionary and their settings."""
     return [{"code": c, **{k: v for k, v in cfg.items() if k != "file"}} for c, cfg in LANGUAGES.items()]
 
 
 @app.get("/api/suggest")
 async def api_suggest(q: str = "", lang: str = "eng"):
+    """Return autocomplete suggestions for a word prefix."""
     q = q.strip()[:64]
     if lang not in LANGUAGES or not q:
         return {"suggestions": []}
@@ -178,16 +213,18 @@ async def api_suggest(q: str = "", lang: str = "eng"):
 
 @app.get("/api/define")
 async def api_define(word: str = "", lang: str = "eng"):
+    """Validate a word and return its dictionary definition."""
     if lang not in LANGUAGES:
         raise Fail(400, f"Language '{lang}' is not supported.")
     word = " ".join(word.split())
-    if not WORD_RE.match(word):
+    if not WORD_RE.match(word) or "_" in word or any(char.isdigit() for char in word):
         raise Fail(400, "Please enter a valid word (up to 64 characters).")
     return await fetch_entry(lang, word)
 
 
 @app.get("/api/wotd")
 async def api_wotd():
+    """Return the current word of the day and a short dictionary entry."""
     if (hit := cache.get("wotd")) is not None:
         return hit
     probe = await fetch_entry("eng", "hello")  # every response carries word_of_the_day
@@ -202,8 +239,9 @@ async def api_wotd():
 
 @app.get("/api/pronounce")
 async def api_pronounce(word: str = "", lang: str = "eng"):
+    """Proxy synthesized pronunciation audio for a word."""
     word = " ".join(word.split())
-    if not WORD_RE.match(word):
+    if not WORD_RE.match(word) or "_" in word or any(char.isdigit() for char in word):
         raise Fail(400, "Please enter a valid word (up to 64 characters).")
     if lang not in LANGUAGES:
         raise Fail(400, f"Language '{lang}' is not supported.")
@@ -222,14 +260,16 @@ async def api_pronounce(word: str = "", lang: str = "eng"):
                 "Referer": "https://translate.google.com/",
             },
         )
+    except httpx.TimeoutException:
+        raise Fail(504, "The pronunciation service took too long to respond.")
     except httpx.RequestError:
         raise Fail(502, "Could not reach the pronunciation service.")
     if r.status_code != 200 or not r.content:
         raise Fail(502, "Pronunciation audio is unavailable.")
 
-    content_type = r.headers.get("content-type", "audio/mpeg")
-    if not content_type.startswith("audio/"):
-        content_type = "audio/mpeg"
+    content_type = r.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if not content_type.startswith("audio/") or not content_type[6:]:
+        raise Fail(502, "Pronunciation audio is unavailable.")
     return Response(
         content=r.content,
         media_type=content_type,
@@ -239,17 +279,25 @@ async def api_pronounce(word: str = "", lang: str = "eng"):
 
 @app.get("/api/pronunciation")
 async def api_pronunciation(word: str = "", lang: str = "eng"):
+    """Return detailed IPA, syllable, accent, and audio variants for a word."""
     word = " ".join(word.split())
-    if not WORD_RE.match(word):
+    if not WORD_RE.match(word) or "_" in word or any(char.isdigit() for char in word):
         raise Fail(400, "Please enter a valid word (up to 64 characters).")
     if lang not in LANGUAGES:
         raise Fail(400, f"Language '{lang}' is not supported.")
 
-    cache_key = ("pronunciation", word.lower())
+    pronunciation_lang = LANGUAGES[lang].get("pronunciation_lang")
+    if not pronunciation_lang:
+        raise Fail(400, f"Pronunciation data is not configured for language '{lang}'.")
+
+    cache_key = ("pronunciation", pronunciation_lang, word.lower())
     if (hit := cache.get(cache_key)) is not None:
         return hit
 
-    url = f"https://api.dictionaryapi.dev/api/v2/entries/en/{quote(word, safe='')}"
+    url = (
+        "https://api.dictionaryapi.dev/api/v2/entries/"
+        f"{quote(pronunciation_lang, safe='')}/{quote(word, safe='')}"
+    )
     try:
         r = await client.get(url)
     except httpx.TimeoutException:
